@@ -1,0 +1,53 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite the following."
+type: software
+title: >-
+  A Structural-Spectral Framework for Epidemic Threshold
+  Prediction on Temporal Networks
+authors:
+  - family-names: Kouokam
+    given-names: Etienne
+    orcid: "https://orcid.org/0000-0002-4064-0200"
+    affiliation: >-
+      Département d'Informatique, Université de Yaoundé I, Cameroon
+    email: etienne.kouokam@facsciences-uy1.cm
+  - family-names: Kanyou
+    given-names: Claude
+    affiliation: >-
+      Département d'Informatique, Université de Yaoundé I, Cameroon
+version: "1.0.0"
+date-released: "2026-05-13"
+license: MIT
+repository-code: "https://github.com/ekouokam/temporal-epi-threshold"
+abstract: >-
+  Code and data for the paper "A Structural-Spectral Framework
+  for Epidemic Threshold Prediction on Temporal Networks"
+  submitted to Chaos: An Interdisciplinary Journal of Nonlinear Science.
+  We propose three structural-spectral descriptors of temporal contact
+  networks and two closed-form prediction formulas for the SIS epidemic
+  threshold, calibrated by ridge regression and validated by LOO-CV,
+  bootstrap CI, ablation study, and empirical testing on SocioPatterns data.
+keywords:
+  - epidemic threshold
+  - temporal networks
+  - spectral radius
+  - graph energy
+  - SIS model
+  - ridge regression
+  - LOO cross-validation
+  - bootstrap confidence intervals
+  - SocioPatterns
+preferred-citation:
+  type: article
+  title: >-
+    A Structural-Spectral Framework for Epidemic Threshold
+    Prediction on Temporal Networks
+  authors:
+    - family-names: Kouokam
+      given-names: Etienne
+      orcid: "https://orcid.org/0000-0002-4064-0200"
+    - family-names: Kanyou
+      given-names: Claude
+  journal: "Chaos: An Interdisciplinary Journal of Nonlinear Science"
+  year: 2026
+  status: submitted

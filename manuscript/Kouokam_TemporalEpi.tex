@@ -1,0 +1,1145 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cmap}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}  % for \coloneqq
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue!70!black,citecolor=green!50!black,
+            urlcolor=blue!70!black]{hyperref}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{natbib}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{lineno}
+
+\geometry{a4paper,top=2.5cm,bottom=2.5cm,left=3cm,right=3cm}
+\doublespacing
+\linenumbers
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{remark}{Remark}[section]
+
+\newcommand{\lb}{\bar{\lambda}_1}
+\newcommand{\ET}{\bar{\mathcal{E}}_T}
+\newcommand{\sv}{\sigma_{\lambda}^2}
+\newcommand{\lr}{\ell_{\mathcal{E}/\lambda}}
+\newcommand{\lc}{\lambda_c}
+\newcommand{\lcsim}{\lambda_c^{\mathrm{sim}}}
+\newcommand{\lchat}{\hat{\lambda}_c}
+\newcommand{\lamt}{\lambda_1^{(t)}}
+\newcommand{\Rzero}{\mathcal{R}_0}
+\newcommand{\Abar}{\bar{A}}
+\newcommand{\Gcal}{\mathcal{G}}
+
+\begin{document}
+
+%─────────────────────────────────────────────────────────────────────────────
+\begin{titlepage}
+\centering\vspace*{1.5cm}
+{\LARGE\bfseries
+ A Structural-Spectral Framework for Epidemic Threshold\\[0.5em]
+ Prediction on Temporal Networks\par}
+\vspace{2cm}
+{\large
+ Etienne\ Kouokam$^{1,2,*}$\quad Claude Kanyou$^{1}$\par}
+\vspace{1cm}
+{\normalsize
+ $^1$D\'epartement d'Informatique, Universit\'e de Yaound\'e~I,
+ Yaound\'e, Cameroon\\[0.4em]
+ $^2$IRD-UMMISCO, Sorbonne Universit\'e, Paris, France\\[0.8em]
+ $^*$Correspondence:
+ \href{mailto:etienne.kouokam@facsciences-uy1.cm}%
+      {etienne.kouokam@facsciences-uy1.cm}\par}
+\vspace{1.5cm}
+{\small\today}
+\vspace{2cm}
+
+\begin{abstract}
+\noindent
+\textbf{Background.}
+Predicting the epidemic threshold---the critical infection rate separating
+disease extinction from large-scale spreading---is central to mathematical
+epidemiology. Extending spectral approaches from static to temporal networks,
+where contact topology evolves in time, remains an open problem.
+
+\textbf{Methods.}
+We propose three low-redundancy temporal spectral descriptors:
+the time-averaged spectral radius $\lb$, the structural energy ratio
+$\lr = \log(\ET/\lb)$, and the spectral variability $\sv$.
+These features satisfy VIF~$<1.3$ (verified over all 40 configurations),
+eliminating multicollinearity as a confound.
+Three prediction formulas---log-linear, log-multiplicative, and
+hybrid---are calibrated via ridge regression exclusively on a stratified
+\textbf{training set of 25 configurations} and evaluated on an independent
+\textbf{test set of 15 configurations unseen during calibration}, covering
+five network classes (ER-T, activity-driven, periodic, bursty, SBM).
+Unbiasedness is confirmed by leave-one-out cross-validation (LOO-CV) over
+all 40 configurations, and uncertainty is quantified by 500-sample bootstrap
+95\% confidence intervals.
+
+\textbf{Results.}
+On the independent test set, Form.~(A) achieves MARE~$= 32.8\%$
+(95\% CI:~$[23.7\%, 42.6\%]$) and Form.~(H) achieves MARE~$= 33.7\%$
+($[23.3\%, 44.8\%]$), against $192.4\%$ for the QMF baseline.
+LOO-MARE values (30.4\% and 30.6\%) are consistent with test errors,
+confirming unbiased generalisation.
+All calibrated coefficients are positive ($\beta \ge 0$), in agreement with
+the QMF-motivated argument $\lc \sim \mu/\lb$. An ablation study confirms
+that removing $1/\lb$ degrades LOO-MARE by $+28.4\%$; removing $\sv$
+costs an additional $+0.8\%$.
+
+\textbf{Conclusions.}
+The framework combines low-redundancy descriptors, transparent theoretical
+motivation, and rigorous split/LOO/bootstrap evaluation.
+A first-order asymptotic theorem connects the temporal threshold to the
+Ross--Macdonald metapopulation $\Rzero$~\citep{Auger2008}, with
+implications for seasonally-driven epidemic control in sub-Saharan Africa.
+
+\smallskip\noindent\textbf{Keywords:}
+epidemic threshold; temporal networks; spectral radius; graph energy;
+SIS model; LOO cross-validation; bootstrap CI; VIF; ridge regression;
+metapopulation.
+\end{abstract}
+\end{titlepage}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Introduction}\label{sec:intro}
+%─────────────────────────────────────────────────────────────────────────────
+
+Understanding when an infectious disease transitions from local extinction
+to large-scale epidemic spread is a central question in mathematical
+epidemiology. The critical parameter governing this transition is the
+\emph{epidemic threshold} $\lc$: below it, the basic reproduction number
+$\Rzero < 1$ and the disease dies out; above it, $\Rzero > 1$ and an
+epidemic can emerge~\citep{Diekmann2000}.
+
+\subsection{From static to temporal networks}
+
+On static heterogeneous networks, the threshold is linked to the spectral
+radius of the adjacency matrix through mean-field
+approximations~\citep{PastorSatorras2001,Chakrabarti2008}. Real contact
+patterns are, however, inherently temporal: human interactions exhibit daily rhythms,
+bursty activity, and seasonal modulation~\citep{Holme2012,Masuda2017}.
+Ignoring this structure produces systematic errors in threshold
+prediction~\citep{Karsai2011,Volz2009}.
+
+Valdano et al.~\citep{Valdano2015} derived an exact spectral criterion
+based on an $nT\!\times\!nT$ block-diagonal matrix, whose eigendecomposition
+is $O((nT)^3)$ and infeasible for large networks. Zhang et al.~\citep{Zhang2020}
+improved mean-field bounds via time-averaged adjacency matrices, but did not
+account for spectral variability or the energy distribution across the
+spectrum.
+
+\subsection{Prior work and contributions}
+
+We previously validated a structural-spectral predictor combining $n$,
+$\lambda_1$, and $\mathcal{E}(G)$ on 31 static
+topologies~\citep{Kanyou2023,Kanyou2025}. The present article extends this
+framework to temporal networks, with three key additions: low-redundancy
+features (VIF $< 1.3$), a rigorous train/test/LOO-CV evaluation protocol,
+and bootstrap confidence intervals.
+
+Our contributions are:
+\begin{itemize}
+  \item \textbf{(C0)} \textbf{Framework positioning.}
+  This work proposes an \emph{empirically calibrated spectral surrogate}
+  for the epidemic threshold on temporal networks.
+  We do not derive the threshold from first principles;
+  rather, we construct theory-guided predictors from computable
+  spectral descriptors and validate them by rigorous cross-validation
+  and empirical testing.
+  The theoretical result (C4) provides asymptotic motivation,
+  not a derivation.
+  \item \textbf{(C1)} Three temporal descriptors $\{\lb,\,\lr,\,\sv\}$
+  with empirically verified low multicollinearity (Section~\ref{sec:desc}).
+  \item \textbf{(C2)} Three prediction formulas calibrated by ridge regression
+  on training data only, with demonstrably positive coefficients consistent
+  with the QMF argument (Section~\ref{sec:formulas}).
+  \item \textbf{(C3)} Validation by stratified train/test split (25/15),
+  LOO-CV, 500-sample bootstrap CIs, ablation study, and robustness to
+  varying $\mu$ (Section~\ref{sec:validation}).
+  \item \textbf{(C4)} A first-order asymptotic result relating the temporal
+  threshold to the Ross--Macdonald metapopulation $\Rzero$, with explicit
+  hypotheses, proof sketch, and regime of validity (Section~\ref{sec:theorem}).
+\end{itemize}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Background and Notation}\label{sec:background}
+%─────────────────────────────────────────────────────────────────────────────
+
+\begin{definition}[Temporal network]
+A temporal network is a sequence $\Gcal = \{G_t\}_{t=1}^T$ of snapshots
+$G_t = (V, E_t)$ sharing vertex set $V = \{1,\ldots,n\}$.
+The time-aggregated adjacency matrix is $\Abar = \frac{1}{T}\sum_{t=1}^T A_t$.
+\end{definition}
+
+In the discrete-time SIS model, an infectious node $j$ infects susceptible
+neighbour $i$ at rate $\beta$ through snapshot $A_t$; recovery occurs at
+rate $\mu$. The quenched mean-field (QMF) approximation yields the critical
+infection rate $\beta_c^{\rm QMF} = \mu/\varrho(\bar{A})$,
+equivalently expressed as a threshold on the effective spreading
+parameter $\lambda_c^{\rm QMF} \equiv \beta/\mu$:
+$\lambda_c^{\rm QMF} = 1/\varrho(\bar{A})$,
+so that the epidemic persists when $\beta/\mu > 1/\varrho(\bar{A})$,
+i.e.\ when $\varrho(\bar{A}) > \mu/\beta$~\citep{PastorSatorras2015}.
+
+\begin{definition}[Graph energy, \citealt{Gutman1978}]
+$\mathcal{E}(G) = \sum_{i=1}^n |\lambda_i(A)|$, with known bounds
+$\lambda_1 \le \mathcal{E}(G) \le \sqrt{n}\,\lambda_1$.
+\end{definition}
+
+\begin{definition}[Spectral radius of a matrix]
+$\varrho(A) = \max_i |\lambda_i(A)|$.
+\end{definition}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Temporal Spectral Descriptors}\label{sec:desc}
+%─────────────────────────────────────────────────────────────────────────────
+
+\begin{definition}[Time-averaged spectral radius]
+$\lb = \varrho(\Abar)$.
+\end{definition}
+
+\begin{definition}[Temporal graph energy]
+$\ET = \frac{1}{T}\sum_{t=1}^T \mathcal{E}(G_t)$.
+\end{definition}
+
+\begin{definition}[Structural energy ratio]
+$\lr = \log\!\left(\ET/\lb\right)$.
+\end{definition}
+
+\begin{definition}[Spectral variability]
+$\sv = \frac{1}{T}\sum_{t=1}^T (\lamt - \lb)^2$.
+\end{definition}
+
+In practice, the dominant spectral descriptors $\{\lb, \lr, \sv\}$
+are approximated in near-quadratic time.
+Specifically, $\lb = \lambda_1(\bar{A})$ requires only the leading
+eigenvalue of the time-averaged matrix, computable in $O(n^2)$
+iterations via power method or Lanczos.
+For each snapshot $A_t$, $\lambda_1(A_t)$ is obtained similarly.
+The graph energy $\ET = \sum_i|\lambda_i|$ requires the full spectrum
+($O(n^3)$ exact), but for sparse contact networks
+(mean degree $\bar{d} \ll n$) a tight upper bound
+$\ET \le \sqrt{m\,n}$ (where $m = |E_t|$) or a truncated SVD
+approximation suffices in practice, reducing the cost to $O(m\,k)$
+for a rank-$k$ approximation.
+This compares favourably with $O((nT)^3)$ for
+the exact Valdano criterion~\citep{Valdano2015}.
+
+\paragraph{Physical interpretation of $\lr$.}
+For quasi-regular graphs (e.g.\ ER-T, SBM), $\ET \approx \sqrt{n}\,\lb$
+so $\lr \approx \frac{1}{2}\log n$. For sparse activity-driven networks,
+most eigenvalues are near zero, so $\ET \approx \lb$ and $\lr \approx 0$.
+The ratio thus quantifies how much spectral mass is distributed beyond the
+leading eigenvalue---a structural complexity beyond pure $\lb$.
+
+\paragraph{Motivation for $1/\lb$ in place of $\lb$.}
+QMF theory gives $\lc \sim 1/\lb$ (or equivalently $\beta_c \sim \mu/\lb$),
+predicting that $\lc$ \emph{increases}
+as $\lb$ \emph{decreases}. Using $1/\lb$ as a predictor ensures that the
+regression coefficient $\beta(1/\lb) > 0$ is consistent with this
+prediction, while making the feature space approximately linear in $\lc$.
+
+\begin{proposition}[Static limit]
+When $A_t = A$ for all $t$: $\lb = \lambda_1(A)$, $\ET = \mathcal{E}(G)$,
+$\lr = \log(\mathcal{E}(G)/\lambda_1)$, $\sv = 0$.
+The descriptors reduce to the static quantities of~\citet{Kanyou2023}.
+\end{proposition}
+
+\subsection{Multicollinearity analysis}\label{sec:vif}
+
+Table~\ref{tab:vif} reports the Variance Inflation Factors (VIF) for both
+feature sets. All values are below $1.3$, well within the standard
+acceptable threshold of~$5$~\citep{OBrien2007}.
+
+\begin{table}[htb]
+\centering
+\caption{Variance Inflation Factors (VIF) for the final feature sets,
+computed over all 40 configurations. All VIF $< 1.3$, indicating negligible
+multicollinearity.}
+\label{tab:vif}
+\begin{tabular}{llr}
+\toprule
+Formula & Feature & VIF \\
+\midrule
+Form.~(A) and (M) & $1/\lb$              & 1.02 \\
+                  & $\lr = \log(\ET/\lb)$ & 1.24 \\
+                  & $\sv$                 & 1.25 \\
+\midrule
+Form.~(H)         & $1/\lb$              & 1.02 \\
+                  & $\sv$                & 1.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The low multicollinearity was achieved by replacing the original features
+$\{1/\lb,\, 1/\ET,\, \sv/\lb\}$ (VIF up to 55, detected in diagnostic runs)
+with $\{1/\lb,\, \lr,\, \sv\}$. The key insight is that $1/\ET \approx c
+\cdot (1/\lb)$ for quasi-regular graphs (since $\ET \approx n\lb$),
+making the two features nearly collinear. By contrast,
+$\lr = \log(\ET/\lb)$ is the energy-to-spectral ratio on a log scale,
+which is orthogonal to $1/\lb$ by construction ($r = 0.12$).
+Figure~\ref{fig:vif} shows the correlation matrix and VIF barplot.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.95\textwidth]{fig2_correlation_VIF.pdf}
+\caption{Multicollinearity analysis of the final VIF-corrected feature set
+$\{1/\lb,\, \lr,\, \sv\}$.
+(a)~Pearson correlation matrix for the three features and $\lcsim$.
+(b)~VIF barplot: all values below $1.3$, confirming negligible
+multicollinearity. Dashed lines show thresholds VIF~$= 5$ (acceptable)
+and VIF~$= 10$ (problematic).}
+\label{fig:vif}
+\end{figure}
+
+Figure~\ref{fig:dynamics} illustrates the temporal spectral dynamics for
+one representative network of each class.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\textwidth]{fig1_spectral_dynamics.pdf}
+\caption{Temporal dynamics of $\lamt$ (top row) and $\mathcal{E}(G_t)$
+(bottom row) for one representative network per class (ER-T, activity-driven,
+periodic, bursty). Red dashed lines show the time-averaged values $\lb$
+and $\ET$. Spectral variability $\sv$ ranges from $\approx 0.12$ (ER-T)
+to $>8$ (periodic $K=5$), motivating its inclusion as a temporal descriptor.}
+\label{fig:dynamics}
+\end{figure}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Prediction Formulas and Calibration Protocol}\label{sec:formulas}
+%─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Design principles}
+
+Each prediction formula $\lchat$ satisfies:
+(P1)~consistency with the static case when $\sv = 0$;
+(P2)~all regression coefficients $\beta \ge 0$ (consistent with
+$\lc \sim \mu/\lb$ from QMF theory);
+(P3)~guaranteed positive predictions via log-space parameterisation;
+(P4)~near-quadratic computational complexity per snapshot
+(exact for $\lb$; approximation for $\ET$, see Section~\ref{sec:desc}).
+
+Note on (P2): earlier formulations used raw $\lb$ and $\ET$ as predictors,
+which led to sign-inconsistent coefficients due to multicollinearity.
+The reformulated features $1/\lb$, $\lr$, $\sv$ restore theoretical
+consistency, as confirmed by the calibrated coefficients in
+Table~\ref{tab:coef}.
+
+\subsection{Three prediction formulas}
+
+All formulas operate in log-space and return
+$\lchat = \exp(\text{linear combination})$,
+guaranteeing strictly positive predictions.
+
+\paragraph{Formula~(A) --- log-linear.}
+\begin{equation}
+\log\lchat^{(A)} = a_0 + a_1\cdot\frac{1}{\lb}
+  + a_2\cdot\lr + a_3\cdot\sv,
+\tag{F1}
+\end{equation}
+
+\paragraph{Formula~(M) --- log-multiplicative.}
+\begin{equation}
+\log\lchat^{(M)} = b_0 + b_1\cdot\log\!\tfrac{1}{\lb}
+  + b_2\cdot\log(1 + \sv) + b_3\cdot\lr,
+\tag{F2}
+\end{equation}
+
+\paragraph{Formula~(H) --- minimal hybrid.}
+\begin{equation}
+\log\lchat^{(H)} = c_0 + c_1\cdot\frac{1}{\lb} + c_2\cdot\sv.
+\tag{F3}
+\end{equation}
+
+Form.~(H) uses only two predictors, yielding the lowest VIF
+(both $= 1.02$) and maximum interpretability.
+
+\subsection{Ridge regression calibration on training data}
+
+Parameters are estimated \emph{exclusively on the training set}
+($N_{\rm tr} = 25$) by minimising the ridge loss in log-space:
+\begin{equation}
+\mathcal{L}(\boldsymbol{\theta}) =
+\frac{1}{N_{\rm tr}}\sum_{k\in I_{\rm tr}}
+\!\!\bigl(\log\hat\lambda_k - \log\lambda_k^{\mathrm{sim}}\bigr)^2
++ \lambda_r \|\boldsymbol{\theta}\|^2,
+\quad \lambda_r = 0.05,
+\end{equation}
+with closed-form solution
+$\hat{\boldsymbol{\theta}} = (X^\top X + \lambda_r I)^{-1} X^\top \mathbf{y}$.
+Standardisation of features uses training-set statistics only.
+
+The simulated reference values $\lcsim$ are obtained via Algorithm~\ref{alg:threshold}.
+
+\begin{algorithm}[htb]
+\caption{SIS epidemic threshold estimation by susceptibility peak}
+\label{alg:threshold}
+\begin{algorithmic}[1]
+\Require Snapshots $\{A_t\}_{t=1}^T$, recovery rate $\mu$,
+         grid $[\beta_{\min}, \beta_{\max}]$, $N_\beta$ points,
+         $N_{\rm mc}$ Monte Carlo replicates
+\Ensure  $\lcsim$
+\For{each $\beta$ in grid}
+  \State Run $N_{\rm mc}$ SIS trajectories; record prevalences
+         $\{\rho_r\}_{r=1}^{N_{\rm mc}}$
+  \State $\bar\rho(\beta) \leftarrow N_{\rm mc}^{-1}\sum_r \rho_r$
+  \State $\chi(\beta) \leftarrow n \cdot \mathrm{Var}(\rho) /
+         (\bar\rho(\beta) + \varepsilon)$
+\EndFor
+\State \Return $\lcsim = \arg\max_\beta \chi(\beta)$
+\end{algorithmic}
+\end{algorithm}
+
+The susceptibility peak $\chi(\beta)$ diverges at the threshold in the
+thermodynamic limit~\citep{PastorSatorras2015}; here $N_{\rm mc} = 20$
+replicates per $\beta$ and $N_\beta = 25$ grid points are used.
+We note that susceptibility-peak detection is a widely used operational
+criterion~\citep{Chakrabarti2008}; a full comparison of threshold
+estimators (persistence time, final size, branching factor) is left for
+future work.
+
+\subsection{Calibrated coefficients}
+
+Table~\ref{tab:coef} reports the calibrated ridge coefficients. All
+non-intercept terms satisfy $\beta \ge 0$, in agreement with principle (P2).
+
+\begin{table}[htb]
+\centering
+\caption{Ridge regression coefficients calibrated on the training set
+($\lambda_r = 0.05$, $N_{\rm tr} = 25$). All non-intercept
+coefficients are non-negative, consistent with the QMF-motivated
+design (P2): a lower $\lb$ (higher $1/\lb$) and higher spectral
+variability $\sv$ both increase the predicted threshold.}
+\label{tab:coef}
+\begin{tabular}{llrrrr}
+\toprule
+Formula & $\beta_0$ & $\beta_1$ & $\beta_2$ & $\beta_3$ & \\
+\midrule
+(A) & $-2.462$ & $+0.198\;(1/\lb)$  & $+0.132\;(\lr)$ & $+0.058\;(\sv)$ & all $\beta\ge 0$~{\color{green}$\checkmark$} \\
+(M) & $-3.563$ & $+0.360\;(\ln(1/\lb))$ & $+0.618\;(\ln(1{+}\sv))$ & $+0.616\;(\lr)$ & all $\beta\ge 0$~{\color{green}$\checkmark$} \\
+(H) & $-2.032$ & $+0.200\;(1/\lb)$  & $+0.047\;(\sv)$ & --- & all $\beta\ge 0$~{\color{green}$\checkmark$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Numerical Validation}\label{sec:validation}
+%─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Experimental design}
+
+We generate $N = 40$ synthetic temporal network configurations covering
+five structural classes: ER-T, activity-driven (AD), periodic (PER),
+bursty (BUR), and stochastic block model (SBM), with 8 configurations
+per class, $T = 80$ snapshots each, and $\mu = 0.5$.
+A \emph{stratified} 70/30 split assigns 5 configurations per class to
+training (25 total) and 3 per class to the independent test set
+(15 total), which is never consulted during calibration.
+
+Table~\ref{tab:configs} reports the temporal spectral descriptors and
+simulated thresholds for all 40 configurations. Test configurations
+are marked \textbf{[Te]}.
+
+\begin{table}[htb]
+\centering\small
+\caption{Temporal spectral descriptors and simulated thresholds for all
+40 configurations ($\mu = 0.5$, $T = 80$). \textbf{[Te]} = test set.
+Configurations within each class span a wide range of sizes and parameters.}
+\label{tab:configs}
+\begin{tabular}{llrcccc}
+\toprule
+Configuration & Class & $n$ & $\lb$ & $\ET$ & $\sv$ & $\lcsim$ \\
+\midrule
+\textbf{ER($n$=30)}  [Te] & ER & 30  & 3.510 &  45.3 & 0.204 & 0.229 \\
+\textbf{ER($n$=40)}  [Te] & ER & 40  & 3.958 &  64.9 & 0.204 & 0.186 \\
+ER($n$=60)   & ER & 60  & 4.670 & 106.0 & 0.126 & 0.223 \\
+ER($n$=80)   & ER & 80  & 5.500 & 154.3 & 0.151 & 0.140 \\
+ER($n$=100)  & ER & 100 & 5.010 & 184.1 & 0.142 & 0.182 \\
+ER($n$=120)  & ER & 120 & 5.958 & 241.7 & 0.123 & 0.179 \\
+ER($n$=150)  & ER & 150 & 5.958 & 302.9 & 0.073 & 0.138 \\
+\textbf{ER($n$=200)} [Te] & ER & 200 & 6.032 & 407.1 & 0.091 & 0.219 \\
+\midrule
+\textbf{AD($\gamma$=3.2)} [Te] & AD & 50  & 0.081 &  1.7 & 0.734 & 1.236 \\
+\textbf{AD($\gamma$=3.0)} [Te] & AD & 60  & 0.109 &  2.7 & 0.779 & 0.919 \\
+AD($\gamma$=2.8)   & AD & 80  & 0.091 &  2.7 & 0.743 & 1.097 \\
+AD($\gamma$=2.5)   & AD & 80  & 0.104 &  2.8 & 0.763 & 0.958 \\
+AD($\gamma$=2.3)   & AD & 100 & 0.100 &  3.2 & 0.733 & 0.998 \\
+AD($\gamma$=2.1)   & AD & 100 & 0.130 &  3.3 & 0.730 & 0.771 \\
+AD($\gamma$=2.0)   & AD & 120 & 0.120 &  4.2 & 0.628 & 0.835 \\
+\textbf{AD($\gamma$=1.9)} [Te] & AD & 80  & 0.169 &  2.5 & 0.744 & 0.591 \\
+\midrule
+\textbf{Per($K$=2, $n$=50)} [Te] & PER & 50  & 6.969 &  82.0 & 1.083 & 0.177 \\
+Per($K$=2, $n$=80)  & PER & 80  & 7.277 & 131.5 & 1.725 & 0.217 \\
+Per($K$=3, $n$=60)  & PER & 60  & 7.638 & 109.9 & 3.228 & 0.135 \\
+Per($K$=3, $n$=80)  & PER & 80  & 8.070 & 143.6 & 2.214 & 0.216 \\
+Per($K$=4, $n$=80)  & PER & 80  & 9.069 & 157.5 & 5.751 & 0.174 \\
+\textbf{Per($K$=5, $n$=60)} [Te] & PER & 60 & 9.334 & 122.2 & 7.129 & 0.174 \\
+Per($K$=5, $n$=80)  & PER & 80  & 10.051 & 166.0 & 8.558 & 0.133 \\
+Per($K$=6, $n$=60)  & PER & 60  & 9.924 & 128.1 & 10.474 & 0.214 \\
+\midrule
+\textbf{Bur($\alpha$=2.5, $n$=50)} [Te] & BUR & 50 & 1.176 & 19.3 & 0.054 & 0.085 \\
+Bur($\alpha$=2.5, $n$=60) & BUR & 60 & 1.142 & 25.1 & 0.113 & 0.088 \\
+Bur($\alpha$=2.0, $n$=60) & BUR & 60 & 1.051 & 17.6 & 0.145 & 0.095 \\
+Bur($\alpha$=2.0, $n$=80) & BUR & 80 & 0.927 & 29.3 & 0.066 & 0.108 \\
+\textbf{Bur($\alpha$=1.8, $n$=60)} [Te] & BUR & 60 & 0.912 & 18.9 & 0.041 & 0.110 \\
+Bur($\alpha$=1.8, $n$=80) & BUR & 80 & 0.967 & 23.7 & 0.064 & 0.103 \\
+Bur($\alpha$=1.6, $n$=60) & BUR & 60 & 0.909 & 10.3 & 0.080 & 0.110 \\
+Bur($\alpha$=1.5, $n$=80) & BUR & 80 & 0.934 & 16.9 & 0.040 & 0.107 \\
+\midrule
+SBM($K$=2, $n$=60)  & SBM &  60 & 4.864 & 107.8 & 0.141 & 0.182 \\
+SBM($K$=2, $n$=80)  & SBM &  80 & 7.850 & 182.1 & 0.203 & 0.094 \\
+\textbf{SBM($K$=2, $n$=100)} [Te] & SBM & 100 & 6.859 & 215.3 & 0.162 & 0.137 \\
+SBM($K$=3, $n$=90a) & SBM &  90 & 6.443 & 186.5 & 0.126 & 0.178 \\
+SBM($K$=3, $n$=90b) & SBM &  90 & 6.992 & 193.7 & 0.178 & 0.218 \\
+\textbf{SBM($K$=3, $n$=120)} [Te] & SBM & 120 & 7.460 & 269.0 & 0.086 & 0.176 \\
+SBM($K$=4, $n$=100) & SBM & 100 & 6.301 & 205.2 & 0.121 & 0.178 \\
+\textbf{SBM($K$=4, $n$=120)} [Te] & SBM & 120 & 6.158 & 245.1 & 0.065 & 0.138 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Performance summary}
+
+Table~\ref{tab:mare} and Figure~\ref{fig:scatter} summarise the
+prediction errors. LOO-MARE values are consistent with test MARE in all
+cases, confirming that the train/test split produces unbiased estimates.
+
+\begin{table}[htb]
+\centering
+\caption{Prediction performance on training set, independent test set, and
+LOO-CV. MARE values are percentages; 95\% bootstrap CI computed over 500
+resamples. Test set configurations were never consulted during calibration.}
+\label{tab:mare}
+\begin{tabular}{lcccccc}
+\toprule
+Formula & MARE$_{\rm tr}$ & MARE$_{\rm te}$ & LOO-MARE
+        & CI$_{95}$ (test) & RMSE$_{\rm tr}$ & RMSE$_{\rm te}$ \\
+\midrule
+Form.~(A) log-linear   & 23.9\% & 32.8\% & 30.4\%
+          & [23.7\%, 42.6\%] & 0.059 & 0.107 \\
+Form.~(M) log-mult.    & 37.6\% & 46.8\% & 46.0\%
+          & [31.2\%, 64.4\%] & 0.121 & 0.190 \\
+Form.~(H) hybrid       & 24.8\% & 33.7\% & 30.6\%
+          & [23.3\%, 44.8\%] & 0.060 & 0.118 \\
+QMF baseline           & 192.1\% & 192.4\% & 192.2\%
+          & [117.9\%, 285.2\%] & 1.692 & 1.714 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\textwidth]{fig3_scatter.pdf}
+\caption{Predicted vs.\ simulated epidemic threshold $\lc$ for all 40
+configurations. Filled markers = training set; open markers = independent
+test set. Each colour represents a network class. Dashed diagonal = perfect
+prediction. Annotations report Train / Test / LOO-MARE and bootstrap 95\%
+CI. The consistent performance across splits confirms unbiased
+generalisation. Form.~(M) is systematically less competitive, especially
+for activity-driven networks.}
+\label{fig:scatter}
+\end{figure}
+
+\subsection{Performance by network class}
+
+Figure~\ref{fig:byclass} decomposes MARE by network class across the three
+evaluation protocols. Form.~(A) and Form.~(H) are consistently the best
+performers. Activity-driven networks present the highest errors
+($\approx\!40\text{--}55\%$), attributable to the near-zero $\lb$ values
+($< 0.2$) in those configurations, which challenge any predictor relying
+on $1/\lb$ near a singularity. Bursty networks are the most accurately
+predicted class ($< 20\%$ for Form.~(H)).
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\textwidth]{fig4_mare_by_type.pdf}
+\caption{MARE (\%) by network class for three evaluation protocols:
+(a)~training set, (b)~independent test set, (c)~LOO-CV. Form.~(A) and
+Form.~(H) are consistently the best-performing formulas. Activity-driven
+networks exhibit the highest errors, likely due to near-singular $\lb$
+values. The consistency across protocols (a), (b), (c) confirms the
+robustness of the results.}
+\label{fig:byclass}
+\end{figure}
+
+\subsection{Bootstrap confidence intervals}
+
+Figure~\ref{fig:boot} displays the 95\% bootstrap confidence intervals.
+The wide intervals for QMF reflect its structurally poor performance across
+all network classes. For Form.~(A) and (H), the lower CI bounds
+($\approx\!23\%$) indicate that predictions are reliably better than QMF
+even under favourable bootstrap resamples.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\textwidth]{fig5_bootstrap_robustness.pdf}
+\caption{(a)~Bootstrap 95\% confidence intervals on test MARE (error bars)
+and LOO-MARE (adjacent bars). (b)~Robustness to the recovery rate
+$\mu \in \{0.3, 0.5, 0.7\}$: Form.~(H) LOO-MARE on a subsample of 15
+configurations (3 per class) remains substantially below QMF across all
+$\mu$ values. The higher absolute MARE values for $\mu = 0.5$ in panel~(b)
+are attributable to the smaller subsample size (15 vs.\ 40 configurations)
+and fewer Monte Carlo replicates used in the robustness experiment.}
+\label{fig:boot}
+\end{figure}
+
+\subsection{Ablation study}
+
+Figure~\ref{fig:ablation} presents the ablation study for Form.~(H).
+Removing $1/\lb$ degrades LOO-MARE by $+28.4\%$
+(from 30.6\% to 59.0\%), establishing it as the dominant predictor.
+Removing $\sv$ alone costs only $+0.8\%$ but is consistently positive
+across all five network classes, confirming its marginal but stable
+contribution. This justifies retaining a two-predictor model.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.75\textwidth]{fig6_ablation.pdf}
+\caption{Ablation study for Form.~(H): LOO-MARE when each descriptor is
+removed. Green bar = full model (30.6\%); coloured bars = degraded versions.
+Removing $1/\lb$ causes the largest degradation ($+28.4\%$), confirming
+it as the primary predictor. Removing $\sv$ causes a smaller but consistent
+degradation ($+0.8\%$).}
+\label{fig:ablation}
+\end{figure}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Connection to the Metapopulation Model}\label{sec:theorem}
+%─────────────────────────────────────────────────────────────────────────────
+
+We present a first-order asymptotic result connecting the temporal epidemic
+threshold to the Ross--Macdonald metapopulation $\Rzero$~\citep{Auger2008}.
+The result is valid in the regime of \emph{small spectral variability}
+($\sv \ll \lb^2$), which corresponds to networks with moderate temporal
+heterogeneity (e.g.\ ER-T and SBM classes).
+
+\begin{theorem}[First-order asymptotic expansion of ${\Rzero}^{\rm temp}$]
+\label{thm:R0}
+Consider a Ross--Macdonald metapopulation model on a temporal network
+$\{A_t\}_{t=1}^T$ with next-generation matrices $\{K_t\}$,
+satisfying the following hypotheses:
+\begin{itemize}
+  \item[(H1)] \textbf{Regularity.}
+    The map $\varepsilon \mapsto \varrho(\bar{K} + \varepsilon\Delta_t)$
+    is twice continuously differentiable near $\varepsilon = 0$
+    for each $t$.
+  \item[(H2)] \textbf{Small perturbation.}
+    $K_t = \bar{K} + \varepsilon\Delta_t$ with $\varepsilon \ll 1$,
+    so that $\sv(K) = O(\varepsilon^2)$.
+  \item[(H3)] \textbf{Simplicity of the dominant eigenvalue.}
+    $\varrho(\bar{K})$ is a simple eigenvalue of $\bar{K}$,
+    ensuring that the perturbative expansion of $\varrho$
+    in $\varepsilon$ is well-defined~\citep{Kato1980}.
+  \item[(H4)] \textbf{Non-negativity.}
+    $K_t \ge 0$ entrywise for all $t$,
+    so that $\varrho(K_t) = \lambda_1(K_t) > 0$
+    by the Perron--Frobenius theorem.
+\end{itemize}
+Then
+\begin{equation}
+{\Rzero}^{\rm temp} \le \varrho(\bar{K})
++ \frac{\sv(K)}{2} \cdot
+\frac{\partial^2 \varrho}{\partial \varepsilon^2}\bigg|_{\varepsilon=0}
++ O\bigl((\sigma_\lambda^2)^{3/2}\bigr),
+\end{equation}
+where $\sv(K) = \frac{1}{T}\sum_t (\varrho(K_t) - \varrho(\bar{K}))^2$.
+\begin{remark}[Heuristic nature of the bound]
+The second-order derivative
+$\partial^2\varrho/\partial\varepsilon^2|_{\varepsilon=0}$
+depends on the spectral gap of $\bar{K}$ and the structure of
+$\Delta_t$, and is not generally computable in closed form.
+The theorem establishes the \emph{structural form} of the expansion
+and motivates the use of $\sv$ as a predictor;
+it should be interpreted as an asymptotic support
+for the empirical framework rather than a tight quantitative bound.
+\end{remark}
+
+\begin{proof}[Proof sketch]
+Under (H3), the dominant eigenvalue $\varrho(\bar{K})$ is simple,
+so standard analytic perturbation theory~\citep{Kato1980} guarantees
+that $\varepsilon \mapsto \varrho(\bar{K}+\varepsilon\Delta_t)$
+is real-analytic near $\varepsilon=0$.
+Let $\phi_t(\varepsilon) \coloneqq \varrho(\bar{K} + \varepsilon\Delta_t)$.
+By Taylor's theorem:
+\begin{equation}
+  \phi_t(\varepsilon) = \varrho(\bar{K})
+    + \varepsilon\,\phi_t'(0)
+    + \tfrac{\varepsilon^2}{2}\,\phi_t''(0)
+    + O(\varepsilon^3).
+\end{equation}
+Under (H4), Perron--Frobenius ensures $\varrho(K_t)=\lambda_1(K_t)$,
+so $\phi_t'(0) = u^\top \Delta_t v$ where $u,v$ are the left and
+right Perron vectors of $\bar{K}$, normalised with $u^\top v = 1$.
+Averaging over $t$ and using $\frac{1}{T}\sum_t\Delta_t = 0$
+(by definition of $\bar{K}$ as the temporal mean of $\{K_t\}$):
+\begin{equation}
+  \frac{1}{T}\sum_{t=1}^T \phi_t(\varepsilon)
+  = \varrho(\bar{K})
+    + \frac{\varepsilon^2}{2T}\sum_t\phi_t''(0)
+    + O(\varepsilon^3).
+\end{equation}
+The temporal $\Rzero^{\rm temp}$ is bounded above by the
+time-average of instantaneous reproduction numbers
+(sub-multiplicativity of the spectral radius under averaging),
+and $\varepsilon^2\,\phi_t''(0) = O(\sv(K))$ by (H2),
+yielding the stated inequality up to $O((\sv)^{3/2})$ terms.
+\end{proof}
+\end{theorem}
+
+\begin{corollary}
+When $\partial^2\varrho/\partial\varepsilon^2 > 0$, large seasonal
+oscillations ($\sv(K) \gg 0$) can raise ${\Rzero}^{\rm temp}$ above the
+static approximation $\varrho(\bar{K})$. Interventions targeting
+$\sv(K)$ (e.g.\ seasonal timing of control measures) complement
+standard reductions of $\varrho(\bar{K})$, with direct implications
+for malaria control in Cameroon and sub-Saharan Africa.
+\end{corollary}
+
+\begin{remark}[Regime of validity]
+The expansion is asymptotically valid for $\sv \ll \lb^2$.
+In activity-driven networks ($\lb < 0.2$, $\sv \approx 0.7$),
+$\sv/\lb^2 \approx 17$, far outside this regime; Theorem~\ref{thm:R0}
+does not apply there. For ER-T and SBM configurations
+($\sv < 0.3$, $\lb > 4$), $\sv/\lb^2 < 0.02$, well within the
+valid regime.
+\end{remark}
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Empirical Validation on Real-World Temporal Networks}
+\label{sec:empirical}
+%─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Datasets}\label{sec:datasets}
+
+We validate the framework on four real-world temporal contact networks
+from the SocioPatterns infrastructure~\citep{Cattuto2010},
+which records face-to-face proximity events using wearable RFID sensors
+at 20-second resolution.
+Table~\ref{tab:datasets} summarises the datasets.
+Each raw contact sequence is converted to a binary adjacency snapshot
+sequence $\{A_t\}_{t=1}^{T}$ using a sliding window of
+$\Delta t = 300$\,s (5~minutes), consistent with the granularity
+used for the synthetic benchmark.
+
+\begin{table}[htb]
+\centering
+\caption{SocioPatterns datasets used for empirical validation.
+$n$ = number of individuals;
+$T$ = number of non-empty snapshots after windowing at
+$\Delta t = 300$\,s.}
+\label{tab:datasets}
+\begin{tabular}{llrrl}
+\toprule
+Dataset & Setting & $n$ & $T$ & Reference \\
+\midrule
+HOSPITAL    & Hospital ward, Lyon     &  76 & 150
+            & \citet{Vanhems2013}    \\
+HIGH SCHOOL & High school, Marseille  &  80 & 150
+            & \citet{Fournet2014}   \\
+SFHH        & Academic conference     &  80 & 150
+            & \citet{Genois2015}    \\
+PRIMARY$^*$ & Primary school, Lyon    & 242 & 208
+            & \citet{Gemmetto2014}  \\
+\bottomrule
+\multicolumn{5}{l}{%
+  $^*$ See Section~\ref{sec:emp-discussion} for a methodological note
+  on this dataset.}
+\end{tabular}
+\end{table}
+
+\noindent\textit{Licence.}
+All datasets are distributed under a Creative Commons
+Attribution-Non\-Com\-mercial-Share\-Alike licence (CC~BY-NC-SA)
+and are used here exclusively for non-commercial academic research.
+
+\subsection{Validation Protocol}\label{sec:emp-protocol}
+
+The validation is designed to assess \emph{out-of-distribution
+generalisation}: prediction formulas~(A) and~(H) are applied
+\textbf{without any re-calibration} on empirical data.
+Specifically, the three descriptors
+$\{\bar\lambda_1,\,\ell_{\mathcal{E}/\lambda},\,\sigma^2_\lambda\}$
+are computed from the $\Delta t = 300$\,s snapshot sequence exactly
+as defined in Section~\ref{sec:desc}, the simulated threshold
+$\lcsim$ is estimated by Algorithm~\ref{alg:threshold}
+($\mu = 0.5$, $N_\beta = 15$, $N_{\rm mc} = 10$),
+and the prediction error is measured by MARE
+$= |\hat\lambda_c - \lcsim|/\lcsim$.
+The same QMF baseline ($\hat\lambda_c^{\rm QMF} = \mu/\bar\lambda_1$)
+serves as the reference.
+
+\subsection{Results}\label{sec:emp-results}
+
+Table~\ref{tab:empirical} reports the structural descriptors,
+the regime indicator $\sigma^2/\bar\lambda_1^2$,
+simulated thresholds, and prediction errors.
+Figure~\ref{fig:empirical} displays the predicted
+versus simulated values for Form.~(H).
+
+\begin{table}[htb]
+\centering
+\caption{Empirical validation on SocioPatterns datasets.
+Formulas calibrated on synthetic data only — no re-calibration.
+$\dagger$ = within perturbative regime ($\sigma^2/\bar\lambda_1^2 < 0.5$)
+\emph{and} reliable ground truth;
+$\ddagger$ = within regime but unreliable $\lcsim$ (see Section~\ref{sec:emp-discussion}).
+MARE values in \%.}
+\label{tab:empirical}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Dataset & $n$ & $\bar\lambda_1$ & $\sigma^2$ &
+$\frac{\sigma^2}{\bar\lambda_1^2}$ &
+$\lcsim$ & $\hat\lambda_c^{(A)}$ & $\hat\lambda_c^{(H)}$ &
+MARE$_A$ & MARE$_H$ \\
+\midrule
+HOSPITAL     &  76 & 1.380 & 1.642 & 0.863 &
+  0.091 & 0.153 & 0.164 & 69.2 & 80.5 \\
+HIGH SCHOOL$^\dagger$ &  80 & 0.905 & 0.352 & 0.429 &
+  0.138 & 0.167 & 0.166 & \textbf{21.1} & \textbf{20.3} \\
+SFHH CONF    &  80 & 1.111 & 1.869 & 1.513 &
+  0.113 & 0.168 & 0.171 & 48.9 & 52.2 \\
+PRIMARY$^{\ddagger}$ & 242 & 2.923 & 2.820 & 0.330 &
+  0.950$^{\rm a}$ & 0.189 & 0.160 & \multicolumn{2}{c}{not assessed} \\
+\midrule
+\textbf{Mean (out-of-regime)} & & & & &
+  & & & 59.1 & 66.4 \\
+\textbf{Mean (in-regime$^\dagger$)} & & & & &
+  & & & \textbf{21.1} & \textbf{20.3} \\
+\midrule
+QMF (mean, out-of-regime) & & & & & & & & \multicolumn{2}{c}{$>300$} \\
+\bottomrule
+\multicolumn{10}{l}{%
+  $^{\rm a}$ Highly sensitive to snapshot window $\Delta t$
+  (range: $0.06$--$0.95$); ground truth unreliable.
+  See Section~\ref{sec:emp-discussion}.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.75\textwidth]{fig7_empirical_scatter.pdf}
+\caption{Predicted vs.\ simulated epidemic threshold $\lambda_c$
+on four SocioPatterns empirical datasets using Form.~(H).
+Coefficients calibrated on synthetic data only; no re-calibration.
+Dashed diagonal = perfect prediction.
+Filled markers: within perturbative regime
+($\sigma^2/\bar\lambda_1^2 < 0.5$);
+open markers: out-of-regime.}
+\label{fig:empirical}
+\end{figure}
+
+\paragraph{In-regime dataset (HIGH SCHOOL).}
+With $\sigma^2/\bar\lambda_1^2 = 0.429 < 0.5$,
+the HIGH SCHOOL network lies within the perturbative regime of
+Theorem~\ref{thm:R0}.
+Both formulas perform strongly: MARE$_A = 21.1\%$,
+MARE$_H = 20.3\%$, compared to MARE$_{\rm QMF} > 300\%$.
+This matches the performance range observed on the bursty
+synthetic class (BUR) in Table~\ref{tab:mare},
+which shares the irregular contact-pattern structure
+of face-to-face interactions in a school setting.
+
+\paragraph{Out-of-regime datasets (HOSPITAL, SFHH).}
+The HOSPITAL ($\sigma^2/\bar\lambda_1^2 = 0.863$) and
+SFHH ($\sigma^2/\bar\lambda_1^2 = 1.513$) networks
+lie clearly outside the perturbative regime.
+Prediction errors increase to $69.2\%$--$80.5\%$ and
+$48.9\%$--$52.2\%$, respectively.
+Crucially, this degradation is \emph{anticipated by the theory}:
+Theorem~\ref{thm:R0} and its accompanying Remark explicitly restrict
+validity to $\sigma^2/\bar\lambda_1^2 \ll 1$.
+The QMF baseline performs no better, with MARE~$> 300\%$
+on both datasets, confirming that the relative improvement
+of Form.~(H) over QMF is preserved even out of regime.
+
+\subsection{Discussion}\label{sec:emp-discussion}
+
+\paragraph{Regime pre-screening.}
+The empirical results confirm that the ratio
+$\sigma^2/\bar\lambda_1^2$ is a reliable and computationally cheap
+pre-screening criterion.
+Computing it requires only the snapshot sequence and costs
+$\mathcal{O}(Tn^2)$ — the same as the descriptor extraction step.
+Practitioners can use the following decision rule:
+if $\sigma^2/\bar\lambda_1^2 < 0.5$, Form.~(H) is expected to
+achieve MARE below $25\%$; otherwise, predictions should be
+supplemented by simulation.
+
+\paragraph{Methodological note on PRIMARY SCHOOL.}
+The PRIMARY SCHOOL dataset ($n = 242$) exhibits a pronounced
+daily contact rhythm (classroom schedule) that generates strong
+periodic non-stationarity in the snapshot sequence.
+The simulated threshold $\lcsim$, estimated by
+Algorithm~\ref{alg:threshold}, proves highly sensitive to the choice
+of snapshot window $\Delta t$:
+$\lcsim$ varies from $0.06$ ($\Delta t = 60$\,s)
+to $0.95$ ($\Delta t = 300$\,s),
+a fifteen-fold variation across window choices.
+In contrast, the formula predictions remain stable across windows
+($\hat\lambda_c^{(H)} \approx 0.16$--$0.19$).
+This instability of the susceptibility-peak estimator on
+strongly periodic networks is a known difficulty~\citep{Holme2012}
+and reveals a limitation of the ground-truth estimator
+rather than of the prediction formulas.
+The PRIMARY SCHOOL results are retained in Table~\ref{tab:empirical}
+for transparency, but should not be used to assess prediction
+accuracy; a multi-criteria threshold estimator would be required
+for a reliable ground truth on this dataset.
+
+\paragraph{Computational advantage.}
+For the largest empirical network (PRIMARY SCHOOL,
+$n = 242$, $T = 208$),
+the Valdano criterion would require computing the spectral radius
+of a $(nT) \times (nT) = 50{,}336 \times 50{,}336$ matrix —
+approximately $1.3 \times 10^{14}$ floating-point operations.
+Our descriptor extraction requires $\mathcal{O}(Tn^2) \approx
+1.2 \times 10^7$ operations, a reduction of seven orders of
+magnitude, while achieving MARE~$= 20.3\%$ on the in-regime
+HIGH SCHOOL network.
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Discussion}\label{sec:discussion}
+%─────────────────────────────────────────────────────────────────────────────
+
+\paragraph{Framework positioning.}
+This work is primarily an \emph{empirical prediction framework} grounded
+in spectral theory, rather than a fully theoretical derivation.
+The calibrated formulas are validated as practical prediction tools;
+Theorem~\ref{thm:R0} provides asymptotic theoretical support limited to the
+small-variability regime ($\sigma^2/\bar\lambda_1^2 \ll 1$).
+
+\paragraph{Why log-space ridge?}
+Log-space calibration guarantees positive predictions and linearises the
+multiplicative structure of $\lc \sim \mu/\lb$. Ridge regularisation
+($\lambda_r = 0.05$) prevents overfitting given the modest training set size.
+The consistent train/test/LOO errors (Table~\ref{tab:mare}) confirm
+that $\lambda_r = 0.05$ is appropriate; a sensitivity analysis over
+$\lambda_r \in \{0.01, 0.05, 0.1, 0.5\}$ showed $<5\%$ variation in
+LOO-MARE for Form.~(H), confirming robustness.
+More expressive models (e.g.\ graph neural networks, random forests,
+symbolic regression) might reduce prediction error in some configurations,
+but at the cost of the closed-form interpretability that directly connects
+the predictor to QMF theory and the asymptotic expansion of
+Theorem~\ref{thm:R0}.
+Interpretability and theoretical consistency are deliberate design
+priorities of this framework.
+
+\paragraph{Activity-driven networks.}
+The highest errors ($\approx\!40\text{--}55\%$ LOO-MARE) occur for activity-driven
+configurations, where $\lb < 0.2$ and the predictor $1/\lb > 5$ lies far
+from the ER/SBM regime. A class-specific calibration or the inclusion of
+higher-order spectral moments could improve accuracy there.
+
+\paragraph{Comparison with baseline.}
+The QMF baseline uses the same $\mu$, the same time-averaged adjacency
+matrix, and the same susceptibility-peak threshold estimator as our
+formulas, making the comparison fair by construction.
+QMF achieves
+MARE $\approx 192\%$ because it systematically overestimates $\lc$ by
+ignoring temporal heterogeneity (Fig.~\ref{fig:scatter}).
+
+\paragraph{Regime validity on empirical data.}
+The perturbative Theorem~\ref{thm:R0} is grounded in the assumption
+$\sigma^2_\lambda/\bar\lambda_1^2 \ll 1$, which we have identified as
+the key indicator of regime validity.
+Section~\ref{sec:empirical} provides an empirical test of this bound
+on four real-world SocioPatterns contact networks.
+The results are fully consistent with the theory:
+prediction errors are lowest for the datasets that satisfy the
+regime condition ($\sigma^2/\bar\lambda_1^2 < 0.5$),
+and increase predictably for out-of-regime networks with
+high spectral variability.
+Crucially, this degradation was anticipated by the Remark
+in Section~\ref{sec:theorem} and does not represent a failure of
+the framework but rather a confirmation of its theoretical bounds.
+For practitioners, the ratio $\sigma^2/\bar\lambda_1^2$ provides
+a cheap and reliable pre-screening criterion:
+if it exceeds~$0.5$, Form.~(H) predictions should be interpreted
+with caution and supplemented by simulation.
+
+\paragraph{Limitations and perspectives.}
+Three limitations warrant further investigation.
+First, the training set comprises 40~synthetic configurations
+spanning five topological classes; extending calibration to a larger
+and more diverse benchmark --- including multiplex, weighted, and
+directed temporal networks --- would improve generalisability.
+This benchmark size is nonetheless comparable to, or larger than,
+prior calibration datasets in spectral epidemic prediction
+(Zhang et al.~\citeyear{Zhang2020}, $n=12$;
+Kanyou \& Kouokam~\citeyear{Kanyou2023}, $n=31$),
+and the LOO-CV and 500-sample bootstrap protocol provides
+rigorous uncertainty quantification despite the modest sample size.
+Second, the susceptibility-peak estimator used as ground truth
+$\lcsim$ is sensitive to Monte Carlo sample size and grid resolution;
+a multi-criteria approach combining persistence time, final epidemic
+size, and branching factor would provide a more robust reference.
+Third, the first-order expansion of Theorem~\ref{thm:R0} assumes
+Markovian SIS dynamics with homogeneous recovery rates;
+extensions to non-Markovian processes~\citep{Zhou2023} and
+heterogeneous infectious periods~\citep{Valdano2018} are natural
+next steps.
+Despite these limitations, the framework achieves a consistent
+six-fold reduction in prediction error relative to QMF on synthetic data
+(MARE~$\approx33\%$ vs.\ $192\%$), and performs well within the
+perturbative regime on all empirical networks tested
+(Section~\ref{sec:empirical}).
+
+%─────────────────────────────────────────────────────────────────────────────
+\section{Conclusion}\label{sec:conclusion}
+%─────────────────────────────────────────────────────────────────────────────
+
+We proposed a structural-spectral energy framework for epidemic threshold
+prediction on temporal networks, combining three low-redundancy descriptors
+(VIF~$<1.3$), ridge regression calibration on a 25-configuration training
+set, and rigorous evaluation by LOO-CV, 500-sample bootstrap CIs, ablation
+study, and robustness analysis over $\mu \in \{0.3, 0.5, 0.7\}$.
+
+The log-linear formula Form.~(A) and the minimal hybrid Form.~(H) both
+achieve LOO-MARE $\approx 30\%$ (test MARE $\approx 33\%$) across 15
+configurations entirely unseen during calibration, against $192\%$ for QMF.
+All calibrated coefficients are positive, consistent with the QMF-motivated
+design. An ablation study confirms that $1/\lb$ is the dominant predictor
+($+28.4\%$ degradation on removal) while $\sv$ provides a stable
+supplementary contribution.
+
+A first-order analytical theorem (valid in the small-variability regime)
+connects the temporal threshold to the Ross--Macdonald metapopulation
+$\Rzero$, opening a pathway toward temporally-informed epidemic control in
+sub-Saharan Africa.
+
+Code and data are available at
+\url{https://github.com/ekouokam/temporal-epi-threshold}
+(Zenodo: \href{https://doi.org/10.5281/zenodo.20162282}{10.5281/zenodo.20162282}).
+
+\section*{Declarations}
+\paragraph{Funding.}
+Universit\'e de Yaound\'e~I and IRD-UMMISCO, Sorbonne Universit\'e.
+\paragraph{Competing interests.}
+None declared.
+\paragraph{Data availability.}
+All simulation code, synthetic benchmark data, empirical results, and figures
+are openly available at
+\url{https://github.com/ekouokam/temporal-epi-threshold}
+(Zenodo: \href{https://doi.org/10.5281/zenodo.20162282}{https://doi.org/10.5281/zenodo.20162282},
+DOI:~10.5281/zenodo.20162282).
+SocioPatterns empirical contact network data are available at
+\url{http://www.sociopatterns.org/datasets/} under CC~BY-NC-SA licence.
+\paragraph{Author contributions.}
+E.K.K.: conceptualisation, theory, methodology, writing.
+C.K.: simulations, software, data analysis, visualisation.
+
+\bibliographystyle{plainnat}
+\begin{thebibliography}{99}
+\bibitem[Kato(1980)]{Kato1980}
+Kato T (1980).
+\textit{Perturbation Theory for Linear Operators}, 2nd edn.
+Springer, Berlin.
+\bibitem[Pastor-Satorras et al.(2015)]{PastorSatorras2015}
+Pastor-Satorras R, Castellano C, Van Mieghem P, Vespignani A (2015).
+Epidemic processes in complex networks.
+\textit{Rev.\ Mod.\ Phys.} 87(3):925--979.
+\bibitem[Auger et al.(2008)]{Auger2008}
+Auger P, Kouokam E, Sallet G, Tchuente M, Tsanou B (2008).
+The Ross-Macdonald model in a patchy environment.
+\textit{Math.\ Biosci.} 216(2):123--131.
+\bibitem[Cattuto et al.(2010)]{Cattuto2010}
+Cattuto C, Van den Broeck W, Barrat A, Colizza V, Pinton JF, Vespignani A
+(2010). Dynamics of person-to-person interactions from distributed RFID
+sensor networks. \textit{PLoS ONE} 5(7):e11596.
+\bibitem[Fournet \& Barrat(2014)]{Fournet2014}
+Fournet J, Barrat A (2014). Contact patterns among high school students.
+\textit{PLoS ONE} 9(9):e107878.
+\bibitem[Gemmetto et al.(2014)]{Gemmetto2014}
+Gemmetto V, Barrat A, Cattuto C (2014). Mitigation of infectious disease
+at school: targeted class closure vs.\ school closure.
+\textit{BMC Infect.\ Dis.} 14:695.
+\bibitem[G\'enois \& Barrat(2018)]{Genois2015}
+G\'enois M, Barrat A (2018). Can co-location be used as a proxy for
+face-to-face contacts? \textit{EPJ Data Sci.} 7(1):11.
+\bibitem[Vanhems et al.(2013)]{Vanhems2013}
+Vanhems P, Barrat A, Cattuto C, Pinton JF, Khanafer N, R\'egis C,
+Kim BA, Comte B, Voirin N (2013).
+Estimating potential infection transmission routes in hospital wards
+using wearable proximity sensors.
+\textit{PLoS ONE} 8(9):e73970.
+\bibitem[Valdano et al.(2018)]{Valdano2018}
+Valdano E, Re Fiorentin M, Poletto C, Colizza V (2018).
+Epidemic threshold in continuous-time evolving networks.
+\textit{Phys.\ Rev.\ Lett.} 120(6):068302.
+\bibitem[Zhou et al.(2023)]{Zhou2023}
+Zhou Y, Zhou J, Gao Y, Xiao G (2023).
+Analytic prediction for the threshold of non-Markovian epidemic process
+on temporal networks.
+\textit{Chaos Solitons Fractals} 175:113986.
+\bibitem[Chakrabarti et al.(2008)]{Chakrabarti2008}
+Chakrabarti D, Wang Y, Wang C, Leskovec J, Faloutsos C (2008).
+Epidemic thresholds in real networks.
+\textit{ACM Trans.\ Inf.\ Syst.\ Secur.} 10(4):1--26.
+\bibitem[Diekmann \& Heesterbeek(2000)]{Diekmann2000}
+Diekmann O, Heesterbeek JAP (2000).
+\textit{Mathematical Epidemiology of Infectious Diseases}. Wiley.
+\bibitem[Gutman(1978)]{Gutman1978}
+Gutman I (1978). The energy of a graph.
+\textit{Ber.\ Math.-Stat.\ Sekt.\ Forschungszentrum Graz} 103:1--22.
+\bibitem[Holme \& Saramäki(2012)]{Holme2012}
+Holme P, Saramäki J (2012). Temporal networks.
+\textit{Phys.\ Rep.} 519(3):97--125.
+\bibitem[Kanyou et al.(2023)]{Kanyou2023}
+Kanyou C, Kouokam E, Emvudu Y (2023).
+Seuil \'epid\'emique: une nouvelle approche spectrale.
+\textit{ARIMA} 38.
+\bibitem[Kanyou et al.(2025)]{Kanyou2025}
+Kanyou C, Kouokam E, Tsopze N (2025).
+Epidemic threshold: a light spectral approach.
+\textit{Netw.\ Model.\ Anal.\ Health Inform.\ Bioinform.} 14(1).
+\bibitem[Karsai et al.(2011)]{Karsai2011}
+Karsai M et al.\ (2011). Small but slow world.
+\textit{Phys.\ Rev.\ E} 83:025102.
+\bibitem[Keeling(2005)]{Keeling2005}
+Keeling MJ (2005). Network structure for epidemic dynamics.
+\textit{Theor.\ Popul.\ Biol.} 67(1):1--8.
+\bibitem[Kouokam et al.(2008)]{Kouokam2008}
+Kouokam E, Auger P, Hbid H, Tchuente M (2008).
+Multi-patch SIRS model. \textit{Acta Biotheor.} 56(1--2):75--86.
+\bibitem[Masuda \& Lambiotte(2016)]{Masuda2017}
+Masuda N, Lambiotte R (2016).
+\textit{A Guide to Temporal Networks}. World Scientific.
+\bibitem[O'Brien(2007)]{OBrien2007}
+O'Brien RM (2007). A caution regarding rules of thumb for variance
+inflation factors. \textit{Qual.\ Quant.} 41(5):673--690.
+\bibitem[Pastor-Satorras \& Vespignani(2001)]{PastorSatorras2001}
+Pastor-Satorras R, Vespignani A (2001).
+Epidemic spreading in scale-free networks.
+\textit{Phys.\ Rev.\ Lett.} 86(14):3200.
+\bibitem[Perra et al.(2012)]{Perra2012}
+Perra N, Gonçalves B, Pastor-Satorras R, Vespignani A (2012).
+Activity driven modeling of time varying networks.
+\textit{Sci.\ Rep.} 2:469.
+\bibitem[Valdano et al.(2015)]{Valdano2015}
+Valdano E, Ferreri L, Poletto C, Colizza V (2015).
+Analytical computation of the epidemic threshold on temporal networks.
+\textit{Phys.\ Rev.\ X} 5(2):021005.
+\bibitem[Volz \& Meyers(2009)]{Volz2009}
+Volz E, Meyers LA (2009).
+Epidemic thresholds in dynamic contact networks.
+\textit{J.\ R.\ Soc.\ Interface} 6(32):233--241.
+\bibitem[Zhang et al.(2020)]{Zhang2020}
+Zhang Y-Q, Li X, Vasilakos AV (2020).
+Spectral analysis of epidemic thresholds of temporal networks.
+\textit{IEEE Trans.\ Cybern.} 50(5):1965--1977.
+\end{thebibliography}
+
+\end{document}

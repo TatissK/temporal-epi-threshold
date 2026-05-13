@@ -1,0 +1,6 @@
+model,feature,VIF
+Form(A/M),1/λ̄,1.021
+Form(A/M),log(Ē/λ̄),1.244
+Form(A/M),σ²,1.247
+Form(H),1/λ̄,1.017
+Form(H),σ²,1.017
